@@ -1,0 +1,80 @@
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: tp-monitoring-alerts
+  namespace: monitoring
+  labels:
+    release: monitoring
+spec:
+  groups:
+    - name: fastapi.availability
+      interval: 30s
+      rules:
+        - alert: FastAPIScrapeDown
+          expr: min(up{namespace="fastapi"}) == 0
+          for: 2m
+          labels:
+            severity: critical
+          annotations:
+            summary: FastAPI metrics endpoint is down
+            description: Prometheus cannot scrape at least one FastAPI Pod for 2 minutes.
+
+        - alert: FastAPITargetsMissing
+          expr: absent(up{namespace="fastapi"})
+          for: 2m
+          labels:
+            severity: critical
+          annotations:
+            summary: FastAPI scrape targets are missing
+            description: Prometheus has no FastAPI scrape targets for 2 minutes.
+
+    - name: fastapi.pods
+      interval: 30s
+      rules:
+        - alert: FastAPIPodCrashLooping
+          expr: kube_pod_container_status_waiting_reason{namespace="fastapi", reason="CrashLoopBackOff"} == 1
+          for: 2m
+          labels:
+            severity: critical
+          annotations:
+            summary: FastAPI Pod is crash looping
+            description: A FastAPI container has been in CrashLoopBackOff for 2 minutes.
+
+        - alert: FastAPIPodImagePullBackOff
+          expr: kube_pod_container_status_waiting_reason{namespace="fastapi", reason="ImagePullBackOff"} == 1
+          for: 2m
+          labels:
+            severity: warning
+          annotations:
+            summary: FastAPI image cannot be pulled
+            description: Kubernetes cannot pull the image for a FastAPI container.
+
+        - alert: FastAPIContainerRestartingFrequently
+          expr: increase(kube_pod_container_status_restarts_total{namespace="fastapi", container="fastapi"}[10m]) > 3
+          for: 1m
+          labels:
+            severity: warning
+          annotations:
+            summary: FastAPI container is restarting frequently
+            description: A FastAPI container has restarted more than 3 times in 10 minutes.
+
+    - name: argocd.application
+      interval: 30s
+      rules:
+        - alert: ArgoCDApplicationOutOfSync
+          expr: argocd_app_info{sync_status="OutOfSync"} == 1
+          for: 2m
+          labels:
+            severity: warning
+          annotations:
+            summary: Argo CD application is OutOfSync
+            description: An Argo CD application has remained OutOfSync for more than 2 minutes.
+
+        - alert: ArgoCDApplicationDegraded
+          expr: argocd_app_info{health_status="Degraded"} == 1
+          for: 2m
+          labels:
+            severity: critical
+          annotations:
+            summary: Argo CD application is Degraded
+            description: An Argo CD application has remained Degraded for more than 2 minutes.
