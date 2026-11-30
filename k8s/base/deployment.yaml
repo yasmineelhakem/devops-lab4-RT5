@@ -17,8 +17,8 @@ spec:
     spec:
       containers:
         - name: fastapi
-          #image: fastapi-obs:v1
-          image: invalid.example/fastapi:does-not-exist
+          image: fastapi-obs:v1
+          #image: invalid.example/fastapi:does-not-exist
           imagePullPolicy: IfNotPresent
 
           ports:
